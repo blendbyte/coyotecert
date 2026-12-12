@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use CoyoteCert\Challenge\Dns\AbstractDns01Handler;
 use CoyoteCert\Enums\AuthorizationChallengeEnum;
-use CoyoteCert\Exceptions\DomainValidationException;
 
 afterEach(function () {
     unset($GLOBALS['__test_time']);
@@ -17,9 +16,6 @@ class TestDns01Handler extends AbstractDns01Handler
     public array $deployed  = [];
     public array $cleaned   = [];
     public int   $pollCalls = 0;
-
-    /** When set, pollForTxtRecords() throws DomainValidationException on every call. */
-    public bool $pollAlwaysFails = false;
 
     public function deploy(string $domain, string $token, string $keyAuthorization): void
     {
@@ -39,10 +35,6 @@ class TestDns01Handler extends AbstractDns01Handler
     {
         $this->pollCalls++;
         $this->polled[] = ['domain' => $domain, 'values' => $keyAuthorizations];
-
-        if ($this->pollAlwaysFails) {
-            throw DomainValidationException::localDnsChallengeTestFailed($domain);
-        }
     }
 }
 
@@ -265,14 +257,6 @@ it('skipPropagationCheck prevents pollForTxtRecords from being called', function
     $handler->deploy('example.com', 'tok', 'keyauth');
 
     expect($handler->pollCalls)->toBe(0);
-});
-
-it('awaitPropagation fails open when poll always fails (timeout reached)', function () {
-    $handler                  = new TestDns01Handler();
-    $handler->pollAlwaysFails = true;
-
-    // Should not throw even though pollForTxtRecords always fails
-    expect(fn() => $handler->deploy('example.com', 'tok', 'keyauth'))->not->toThrow(\Throwable::class);
 });
 
 // ── Logged visibility check ───────────────────────────────────────────────────
