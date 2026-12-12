@@ -8,7 +8,7 @@ use CoyoteCert\Storage\InMemoryStorage;
 use CoyoteCert\Storage\StoredCertificate;
 use Tests\Integration\Helpers\NoOpHttp01Handler;
 
-it('issues a certificate with default key types (RSA account, EC_P256 cert)', function () {
+it('issues a certificate with default key types (EC_P384 account and cert)', function () {
     $cert = CoyoteCert::with(pebble())
         ->storage(new InMemoryStorage())
         ->identifiers('test.example.com')
@@ -22,6 +22,8 @@ it('issues a certificate with default key types (RSA account, EC_P256 cert)', fu
     expect($cert->fullchain)->toContain('-----BEGIN CERTIFICATE-----');
     expect($cert->domains)->toBe(['test.example.com']);
     expect(openssl_x509_parse($cert->certificate))->toBeArray();
+    expect($cert->keyType)->toBe(KeyType::EC_P384);
+    expect(openssl_pkey_get_details(openssl_pkey_get_public($cert->certificate))['ec']['curve_name'])->toBe('secp384r1');
 })->skip(fn() => !pebbleAvailable(), 'Pebble not running, skipping integration tests');
 
 it('issues a certificate with an EC P-256 account key', function () {

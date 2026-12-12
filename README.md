@@ -109,7 +109,7 @@ CoyoteCert has no default CA. Every call requires an explicit provider. Trust st
 
 ### Also worth knowing
 
-**ECDSA-first:** keys default to EC P-256; EC P-384, RSA-2048, and RSA-4096 are all there.
+**ECDSA-first:** keys default to EC P-384; EC P-256, RSA-2048, and RSA-4096 are all there.
 
 **IP address certificates** (RFC 8738): pass an IP to `->identifiers()` and it works. `type: ip` on the order, `IP:` SANs in the CSR, no extra setup (with Let's Encrypt, use the `shortlived` profile).
 
@@ -232,11 +232,11 @@ Files written to `/etc/certs/`:
 ```
 account-letsencrypt.pem
 account-letsencrypt.json
-example.com.EC_P256.cert.json
-example.com.EC_P256.certificate.pem
-example.com.EC_P256.fullchain.pem    ← point nginx here
-example.com.EC_P256.ca.pem
-example.com.EC_P256.private_key.pem  ← and here
+example.com.EC_P384.cert.json
+example.com.EC_P384.certificate.pem
+example.com.EC_P384.fullchain.pem    ← point nginx here
+example.com.EC_P384.ca.pem
+example.com.EC_P384.private_key.pem  ← and here
 ```
 
 **`/etc/nginx/sites-available/example.com`**
@@ -260,8 +260,8 @@ server {
     listen 443 ssl;
     server_name example.com www.example.com;
 
-    ssl_certificate     /etc/certs/example.com.EC_P256.fullchain.pem;
-    ssl_certificate_key /etc/certs/example.com.EC_P256.private_key.pem;
+    ssl_certificate     /etc/certs/example.com.EC_P384.fullchain.pem;
+    ssl_certificate_key /etc/certs/example.com.EC_P384.private_key.pem;
 
     # ... the rest of your config
 }
@@ -336,7 +336,7 @@ If a valid certificate already exists and renewal isn't due yet, the command exi
 | `--provider` | `-p` | | CA to use. See provider table below. **Required** |
 | `--storage` | `-s` | `./certs` | Directory to read/write certificates and account keys |
 | `--days` | | | Renew when this many days or fewer remain, in addition to the CA's ARI window. Without it: the ARI window, or a third of the lifetime when the CA has no ARI |
-| `--key-type` | | `ec256` | Certificate key type: `ec256`, `ec384`, `rsa2048`, `rsa4096` |
+| `--key-type` | | `ec384` | Certificate key type: `ec256`, `ec384`, `rsa2048`, `rsa4096` |
 | `--force` | `-f` | | Issue a fresh certificate even if the current one is still valid |
 | `--skip-caa` | | | Skip CAA DNS pre-check |
 | `--skip-local-test` | | | Skip the HTTP pre-flight self-test |
@@ -781,7 +781,7 @@ Files written per certificate:
 |---|---|---|
 | `/var/certs/account-{provider}.pem` | 0600 | ACME account private key, e.g. `account-letsencrypt.pem` |
 | `/var/certs/account-{provider}.json` | 0600 | Account key type metadata |
-| `/var/certs/{domain}.{KeyType}.cert.json` | 0600 | Serialised `StoredCertificate` (e.g. `example.com.EC_P256.cert.json`) |
+| `/var/certs/{domain}.{KeyType}.cert.json` | 0600 | Serialised `StoredCertificate` (e.g. `example.com.EC_P384.cert.json`) |
 | `/var/certs/{domain}.{KeyType}.certificate.pem` | 0644 | Leaf certificate |
 | `/var/certs/{domain}.{KeyType}.private_key.pem` | 0600 | Private key |
 | `/var/certs/{domain}.{KeyType}.fullchain.pem` | 0644 | Leaf + intermediate chain |
@@ -790,8 +790,8 @@ Files written per certificate:
 PEM files are written on every `saveCertificate()` call alongside the JSON, so they're always in sync. Point your web server straight at them:
 
 ```nginx
-ssl_certificate     /var/certs/example.com.EC_P256.fullchain.pem;
-ssl_certificate_key /var/certs/example.com.EC_P256.private_key.pem;
+ssl_certificate     /var/certs/example.com.EC_P384.fullchain.pem;
+ssl_certificate_key /var/certs/example.com.EC_P384.private_key.pem;
 ```
 
 The directory is created automatically (mode 0700) and must stay writable. Every file is written to a temporary file next to it and renamed into place, so readers (and a web server reload) never see a half-written certificate or key. A symlinked file is written through, not replaced (into the directory the link points to, which must be writable too).
@@ -1282,17 +1282,17 @@ $bundle = $api->certificate()->getBundle($order, 'ISRG Root X1');
 ```php
 use CoyoteCert\Enums\KeyType;
 
-// Certificate key type (default: EC_P256)
-->keyType(KeyType::EC_P256)   // ECDSA P-256: fast, compact, widely supported
-->keyType(KeyType::EC_P384)   // ECDSA P-384: higher security margin
+// Certificate key type (default: EC_P384)
+->keyType(KeyType::EC_P384)   // ECDSA P-384: CNSA 1.0 strength, the recommended default
+->keyType(KeyType::EC_P256)   // ECDSA P-256: smaller, but browsers are moving away from it
 ->keyType(KeyType::RSA_2048)  // RSA 2048-bit
 ->keyType(KeyType::RSA_4096)  // RSA 4096-bit: maximum compatibility
 
-// ACME account key type (default: EC_P256)
+// ACME account key type (default: EC_P384)
 ->accountKeyType(KeyType::RSA_2048)
 ```
 
-EC P-256 is the default for both the certificate and the account key. Smaller keys, faster TLS handshakes, accepted by every major CA and browser.
+EC P-384 is the default for both the certificate and the account key. Chrome and Edge stop trusting P-256 CA keys on March 15, 2027 and urge sites to move their own keys off P-256 too; Let's Encrypt recommends that ACME clients request P-384 by default.
 
 ---
 
@@ -1310,7 +1310,7 @@ use CoyoteCert\Storage\FilesystemStorage;
 $storage = new FilesystemStorage('/var/certs');
 $coyote  = CoyoteCert::with(new LetsEncrypt())->storage($storage);
 
-$cert = $storage->getCertificate('example.com', KeyType::EC_P256)
+$cert = $storage->getCertificate('example.com', KeyType::EC_P384)
     ?? throw new RuntimeException('No certificate stored for example.com');
 
 $coyote->revoke($cert);                                              // Unspecified (default)
@@ -1329,7 +1329,7 @@ Throws `AcmeException` if the CA rejects the request.
 After revoking, delete the stored certificate so `issueOrRenew()` requests a fresh one:
 
 ```php
-$storage->deleteCertificate('example.com', KeyType::EC_P256);
+$storage->deleteCertificate('example.com', KeyType::EC_P384);
 ```
 
 ---
@@ -1473,8 +1473,8 @@ CoyoteCert::with(AcmeProviderInterface $provider)  // factory: pick your CA
 | `->identifiers(string\|array)` | fluent | | Domain(s) and/or IP(s) to certify; first entry is the primary |
 | `->challenge(ChallengeHandlerInterface)` | fluent | | Challenge handler |
 | `->storage(StorageInterface)` | fluent | none | Storage backend |
-| `->keyType(KeyType)` | fluent | `EC_P256` | Certificate key algorithm |
-| `->accountKeyType(KeyType)` | fluent | `EC_P256` | ACME account key algorithm |
+| `->keyType(KeyType)` | fluent | `EC_P384` | Certificate key algorithm |
+| `->accountKeyType(KeyType)` | fluent | `EC_P384` | ACME account key algorithm |
 | `->profile(string)` | fluent | `''` | ACME profile (`shortlived`, `classic`) |
 | `->httpClient(ClientInterface, ...)` | fluent | built-in curl | PSR-18 HTTP client |
 | `->withHttpTimeout(int)` | fluent | `10` | Curl timeout in seconds |

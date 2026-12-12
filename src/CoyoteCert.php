@@ -42,8 +42,8 @@ class CoyoteCert
     /** @var string[] */
     private array                      $domains          = [];
     private ?ChallengeHandlerInterface $challengeHandler = null;
-    private KeyType                    $certKeyType      = KeyType::EC_P256;
-    private KeyType                    $accountKeyType   = KeyType::EC_P256;
+    private KeyType                    $certKeyType      = KeyType::EC_P384;
+    private KeyType                    $accountKeyType   = KeyType::EC_P384;
     private bool                       $localTest        = true;
     private bool                       $skipCaaCheck     = false;
     private string                     $preferredChain   = '';

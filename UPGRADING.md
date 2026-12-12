@@ -1,5 +1,11 @@
 # Upgrading
 
+## From 2.0 to 2.1
+
+- **Default key type is EC P-384.** `keyType()`, `accountKeyType()`, `Api`'s `$accountKeyType` and `coyote issue --key-type` now default to EC P-384 instead of EC P-256. From March 15, 2027, Chrome and Edge stop trusting P-256 CA keys and urge sites to move their own keys off P-256 too. Let's Encrypt recommends that ACME clients request P-384 by default.
+- **Certificates on the default get reissued under new file names.** Storage keys certificates by key type, so the next `issueOrRenew()` or `coyote issue` finds no P-384 certificate, issues one and writes `{domain}.EC_P384.*` files. The old `{domain}.EC_P256.*` files are no longer renewed. Point your web server at the new files, or call `->keyType(KeyType::EC_P256)` (`--key-type ec256`) to keep the old key type.
+- **Existing account keys are kept.** The account key type only applies when an ACME account is first created.
+
 ## From 1.x to 2.0
 
 2.0 fixes a number of protocol bugs, and some fixes change behaviour. Most applications that use the `CoyoteCert` builder only need the first section. The low-level API and CLI changes matter if you call `Api`, the endpoints or `coyote` directly.

@@ -42,7 +42,7 @@ function makeCoyoteCert(
         issuedAt: new DateTimeImmutable('@' . (time() - (int) ($issuedDaysAgo * 86400))),
         expiresAt: new DateTimeImmutable('@' . (time() + (int) ($expiresInDays * 86400))),
         domains: $domains,
-        keyType: KeyType::EC_P256,
+        keyType: KeyType::EC_P384,
     );
 }
 
@@ -353,7 +353,7 @@ it('needsRenewal() returns true when the stored certificate cannot be parsed', f
         issuedAt: $valid->issuedAt,
         expiresAt: $valid->expiresAt,
         domains: ['example.com'],
-        keyType: KeyType::EC_P256,
+        keyType: KeyType::EC_P384,
     ));
 
     expect(makeCoyote()->identifiers('example.com')->storage($storage)->needsRenewal())->toBeTrue();
@@ -396,7 +396,7 @@ it('needsRenewal() returns $window->isOpen() when ARI returns a valid renewal wi
         issuedAt: new DateTimeImmutable(),
         expiresAt: new DateTimeImmutable('+10 days'),
         domains: ['example.com'],
-        keyType: KeyType::EC_P256,
+        keyType: KeyType::EC_P384,
     ));
 
     $factory   = new \Nyholm\Psr7\Factory\Psr17Factory();
@@ -819,7 +819,7 @@ it('needsRenewal() applies an explicit day threshold even when the ARI window is
         issuedAt: new DateTimeImmutable('-70 days'),
         expiresAt: new DateTimeImmutable('+20 days'),
         domains: ['example.com'],
-        keyType: KeyType::EC_P256,
+        keyType: KeyType::EC_P384,
     ));
 
     // A CA with ARI whose window opens far in the future
@@ -860,7 +860,7 @@ it('withHttpTimeout() keeps the provider\'s TLS setting', function () {
 it('treats an unreadable stored certificate as missing instead of failing', function () {
     $dir = sys_get_temp_dir() . '/coyote-corrupt-' . uniqid();
     mkdir($dir);
-    file_put_contents($dir . '/example.com.EC_P256.cert.json', '{"certificate": "trunc');
+    file_put_contents($dir . '/example.com.EC_P384.cert.json', '{"certificate": "trunc');
 
     try {
         expect(makeCoyote()->identifiers('example.com')->storage(new \CoyoteCert\Storage\FilesystemStorage($dir))->needsRenewal())->toBeTrue();

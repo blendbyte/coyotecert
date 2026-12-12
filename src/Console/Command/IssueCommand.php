@@ -41,7 +41,7 @@ class IssueCommand extends CoyoteCommand
             ->addOption('provider', 'p', InputOption::VALUE_REQUIRED, 'CA to use: ' . self::PROVIDERS)
             ->addOption('storage', 's', InputOption::VALUE_REQUIRED, 'Directory to store certificates and account keys', './certs')
             ->addOption('days', null, InputOption::VALUE_REQUIRED, 'Renew when this many days or fewer remain, in addition to the CA\'s ARI window (replaces the default: a third of the lifetime remaining)')
-            ->addOption('key-type', null, InputOption::VALUE_REQUIRED, 'Certificate key type: ' . self::KEY_TYPES, 'ec256')
+            ->addOption('key-type', null, InputOption::VALUE_REQUIRED, 'Certificate key type: ' . self::KEY_TYPES, 'ec384')
             ->addOption('force', 'f', InputOption::VALUE_NONE, 'Force issuance even if the certificate is still valid')
             ->addOption('skip-caa', null, InputOption::VALUE_NONE, 'Skip CAA DNS pre-check')
             ->addOption('skip-local-test', null, InputOption::VALUE_NONE, 'Skip the pre-flight HTTP self-test')
@@ -77,7 +77,7 @@ class IssueCommand extends CoyoteCommand
                 eabKid: $this->secret($input, 'eab-kid', 'ACME_EAB_KID'),
                 eabHmac: $this->secret($input, 'eab-hmac', 'ACME_EAB_HMAC'),
             );
-            $keyType          = $this->parseKeyType($this->stringOption($input, 'key-type') ?? 'ec256');
+            $keyType          = $this->parseKeyType($this->stringOption($input, 'key-type') ?? 'ec384');
             $days             = $this->intOption($input, 'days', min: 1);
             $challengeHandler = $dnsProvider !== null
                 ? $this->dnsHandler($input, $dnsProvider)
