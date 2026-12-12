@@ -28,6 +28,7 @@ function makeStatusCert(
     int $daysUntilExpiry = 90,
     KeyType $keyType = KeyType::EC_P256,
     array $domains = ['example.com'],
+    string $caBundle = 'fake-cabundle',
 ): StoredCertificate {
     $expiresAt = (new DateTimeImmutable())->modify("+{$daysUntilExpiry} days");
 
@@ -35,7 +36,7 @@ function makeStatusCert(
         certificate: 'fake-pem',
         privateKey: 'fake-key',
         fullchain: 'fake-fullchain',
-        caBundle: 'fake-cabundle',
+        caBundle: $caBundle,
         issuedAt: $expiresAt->modify('-90 days'),
         expiresAt: $expiresAt,
         domains: $domains,
@@ -257,3 +258,19 @@ it('finds a certificate of any key type when --key-type is not given', function 
     expect($this->tester->getStatusCode())->toBe(Command::SUCCESS);
     expect($this->tester->getDisplay())->toContain('RSA 2048');
 });
+
+it('warns when browsers stop trusting the chain before the certificate expires', function (string $issuerCurve, bool $warns) {
+    $daysPastCutoff = (int) max(0, ceil((strtotime(StoredCertificate::P256_CA_DISTRUST) - time()) / 86400)) + 30;
+    $this->storage->saveCertificate('example.com', makeStatusCert(
+        daysUntilExpiry: $daysPastCutoff,
+        caBundle: caSignedLeaf(issuerCurve: $issuerCurve)[1],
+    ));
+
+    $this->tester->execute(['--identifier' => 'example.com', '--storage' => $this->dir]);
+
+    expect(str_contains($this->tester->getDisplay(), 'browsers stop trusting'))->toBe($warns);
+    expect($this->tester->getStatusCode())->toBe(Command::SUCCESS);
+})->with([
+    'P-256 CA' => ['prime256v1', true],
+    'P-384 CA' => ['secp384r1', false],
+]);

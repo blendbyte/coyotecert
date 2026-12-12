@@ -287,6 +287,28 @@ it('needsRenewal() renews once a third of the lifetime remains by default', func
     '6-day cert, 1.5 days left' => [4.5, 1.5, true],
 ]);
 
+it('needsRenewal() replaces a certificate whose chain browsers stop trusting before it expires', function (string $issuerCurve, bool $outlivesCutoff, int $issuedDaysAgo, bool $expected) {
+    $toCutoff = (strtotime(StoredCertificate::P256_CA_DISTRUST) - time()) / 86400;
+
+    if (!$outlivesCutoff && $toCutoff < 40) {
+        $this->markTestSkipped('Needs a certificate that expires well before the P-256 cutoff.');
+    }
+
+    $storage = new InMemoryStorage();
+    $storage->saveCertificate('example.com', makeCoyoteCert(
+        caBundle: caSignedLeaf(issuerCurve: $issuerCurve)[1],
+        expiresInDays: $outlivesCutoff ? max($toCutoff, 0) + 30 : $toCutoff - 10,
+        issuedDaysAgo: $issuedDaysAgo,
+    ));
+
+    expect(makeCoyote()->identifiers('example.com')->storage($storage)->needsRenewal())->toBe($expected);
+})->with([
+    'P-256 CA, valid past the cutoff'     => ['prime256v1', true, 8, true],
+    'P-384 CA, valid past the cutoff'     => ['secp384r1', true, 8, false],
+    'P-256 CA, expires before the cutoff' => ['prime256v1', false, 8, false],
+    'P-256 CA, issued two days ago'       => ['prime256v1', true, 2, false],
+]);
+
 it('needsRenewal() uses an explicit day threshold instead of the lifetime rule', function () {
     $storage = new InMemoryStorage();
     $storage->saveCertificate('example.com', makeCoyoteCert(expiresInDays: 25, issuedDaysAgo: 65));

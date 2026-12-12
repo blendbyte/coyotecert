@@ -1382,9 +1382,11 @@ it('DomainValidation::allChallengesPassed() respects the Retry-After header', fu
 
 // ── Certificate::getBundle() preferred chain selection ────────────────────────
 
-function makeCertBundle(string $issuerCN = 'Test Issuer CA'): string
+function makeCertBundle(string $issuerCN = 'Test Issuer CA', ?string $issuerCurve = null): string
 {
-    $issuerKey  = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+    $issuerKey = $issuerCurve !== null
+        ? openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $issuerCurve])
+        : openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
     $issuerCsr  = openssl_csr_new(['commonName' => $issuerCN], $issuerKey);
     $issuerCert = openssl_csr_sign($issuerCsr, null, $issuerKey, 3650, serial: 2);
     openssl_x509_export($issuerCert, $issuerPem);
@@ -1439,6 +1441,31 @@ it('Certificate::getBundle() returns preferred alternate chain when issuer CN ma
     $parsed = openssl_x509_parse($m[1][0]);
     expect($parsed['subject']['CN'])->toBe('ISRG Root X1');
 });
+
+it('Certificate::getBundle() prefers a chain without a P-256 CA key', function (?string $preferredChain) {
+    $mock = closureMock(
+        getHandler: fn($url) => new Response([], $url, 200, directoryBody()),
+        postHandler: function ($url) {
+            if (str_contains($url, '/alt')) {
+                return new Response([], $url, 200, makeCertBundle('RSA Root CA'));
+            }
+
+            return new Response(
+                ['link' => '<https://acme.example/cert/1/alt>;rel="alternate"'],
+                $url,
+                200,
+                makeCertBundle('P-256 Root CA', issuerCurve: 'prime256v1'),
+            );
+        },
+    );
+
+    $bundle = makeEndpointApi($mock, withKeyStorage())->certificate()->getBundle(certOrderData(), $preferredChain);
+
+    expect(openssl_x509_parse($bundle->caBundle)['subject']['CN'])->toBe('RSA Root CA');
+})->with([
+    'no preference'           => [null],
+    'preference matches none' => ['ISRG Root X1'],
+]);
 
 it('Certificate::getBundle() falls back to primary when no alternate chain matches preferred issuer', function () {
     $storage         = withKeyStorage();

@@ -34,6 +34,9 @@ use Psr\Log\LoggerInterface;
 
 class CoyoteCert
 {
+    /** Days between attempts to replace a certificate whose chain has a P-256 CA key. */
+    private const P256_RETRY_DAYS = 7;
+
     private ?StorageInterface          $storage    = null;
     private ?LoggerInterface           $logger     = null;
     private ?HttpClientInterface       $httpClient = null;
@@ -214,7 +217,8 @@ class CoyoteCert
      * Whether the certificate is missing, expired, no longer covers the configured identifiers,
      * or is due for renewal: when the CA's ARI window has opened, and when $daysBeforeExpiry days
      * or fewer remain (if given). Without ARI and without a threshold, renewal is due once a third
-     * of the lifetime remains (30 days for a 90-day certificate, 2 for a 6-day one).
+     * of the lifetime remains (30 days for a 90-day certificate, 2 for a 6-day one). A certificate
+     * whose chain browsers stop trusting before it expires (a P-256 CA key) is due a week after issuance.
      */
     public function needsRenewal(?int $daysBeforeExpiry = null): bool
     {
@@ -230,6 +234,12 @@ class CoyoteCert
 
         // An explicit threshold always applies, on top of the CA's ARI window when there is one
         if ($daysBeforeExpiry !== null && $cert->remainingDays() <= $daysBeforeExpiry) {
+            return true;
+        }
+
+        // Browsers stop trusting the chain before the certificate expires. A CA still issuing from
+        // a P-256 CA returns the same kind of chain, so retry weekly instead of on every run.
+        if ($cert->hasDistrustedChain() && $cert->issuedAt->getTimestamp() <= time() - self::P256_RETRY_DAYS * 86400) {
             return true;
         }
 
@@ -474,6 +484,14 @@ class CoyoteCert
             keyType: $this->certKeyType,
             providerSlug: $this->provider->getSlug(),
         );
+
+        if ($stored->hasDistrustedChain()) {
+            $api->logger('warning', sprintf(
+                'The CA issued this certificate from a CA with an ECDSA P-256 key, which browsers stop trusting on %s. issueOrRenew() retries after %d days.',
+                (new DateTimeImmutable(StoredCertificate::P256_CA_DISTRUST))->format('Y-m-d'),
+                self::P256_RETRY_DAYS,
+            ));
+        }
 
         if ($this->storage !== null) {
             $this->storage->saveCertificate($this->domains[0], $stored);

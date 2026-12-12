@@ -8,9 +8,13 @@ use CoyoteCert\Enums\KeyType;
 use CoyoteCert\Exceptions\CryptoException;
 use CoyoteCert\Exceptions\StorageException;
 use CoyoteCert\Support\Arr;
+use CoyoteCert\Support\OpenSsl;
 
 readonly class StoredCertificate
 {
+    /** When Chrome, Edge, Firefox and Apple stop trusting chains with an ECDSA P-256 CA key. */
+    public const P256_CA_DISTRUST = '2027-03-15T00:00:00Z';
+
     /**
      * @param string[] $domains
      */
@@ -82,6 +86,17 @@ readonly class StoredCertificate
     public function isExpired(): bool
     {
         return $this->expiresAt <= new \DateTimeImmutable();
+    }
+
+    /**
+     * Whether a CA certificate in the chain has an ECDSA P-256 key while this certificate is still
+     * valid at P256_CA_DISTRUST, so browsers stop trusting it before it expires. Only the CA
+     * certificates the CA sent are checked; a P-256 root that isn't in the chain goes unnoticed.
+     */
+    public function hasDistrustedChain(): bool
+    {
+        return $this->expiresAt > new \DateTimeImmutable(self::P256_CA_DISTRUST)
+            && OpenSsl::hasP256Key($this->caBundle);
     }
 
     public function expiresWithin(int $days): bool

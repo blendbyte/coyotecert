@@ -9,6 +9,7 @@ use CoyoteCert\DTO\OrderData;
 use CoyoteCert\Enums\RevocationReason;
 use CoyoteCert\Exceptions\AcmeException;
 use CoyoteCert\Support\Base64;
+use CoyoteCert\Support\OpenSsl;
 
 class Certificate extends Endpoint
 {
@@ -29,13 +30,14 @@ class Certificate extends Endpoint
 
         $primary = CertificateBundleData::fromResponse($response);
 
-        if ($preferredChain === null || $this->chainMatchesIssuer($primary, $preferredChain)) {
+        if ($this->isWanted($primary, $preferredChain)) {
             return $primary;
         }
 
-        $linkHeader = $response->getHeaderLine('link');
+        // Without a match, the first chain without a P-256 CA key, which browsers stop trusting
+        $fallback = OpenSsl::hasP256Key($primary->caBundle) ? null : $primary;
 
-        foreach ($this->parseAlternateLinks($linkHeader) as $url) {
+        foreach ($this->parseAlternateLinks($response->getHeaderLine('link')) as $url) {
             $altResponse = $this->postSigned($url, $orderData->accountUrl, headers: [self::ACCEPT_PEM]);
 
             if ($altResponse->getHttpResponseCode() !== 200) {
@@ -44,12 +46,22 @@ class Certificate extends Endpoint
 
             $candidate = CertificateBundleData::fromResponse($altResponse);
 
-            if ($this->chainMatchesIssuer($candidate, $preferredChain)) {
+            if ($this->isWanted($candidate, $preferredChain)) {
                 return $candidate;
             }
+
+            $fallback ??= OpenSsl::hasP256Key($candidate->caBundle) ? null : $candidate;
         }
 
-        return $primary;
+        return $fallback ?? $primary;
+    }
+
+    /** The chain leading to $preferredChain, or without a preference any chain without a P-256 CA key. */
+    private function isWanted(CertificateBundleData $bundle, ?string $preferredChain): bool
+    {
+        return $preferredChain !== null
+            ? $this->chainMatchesIssuer($bundle, $preferredChain)
+            : !OpenSsl::hasP256Key($bundle->caBundle);
     }
 
     /** @return string[] */

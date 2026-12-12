@@ -77,13 +77,22 @@ class StatusCommand extends CoyoteCommand
         ));
         $io->newLine();
 
-        $this->details($io, [
+        $rows = [
             'Status'   => [$status, $style],
             'Expires'  => [sprintf('%s (%d days remaining)', $cert->expiresAt->format('M j, Y'), $cert->remainingDays()), $style],
             'Issued'   => $cert->issuedAt->format('M j, Y'),
             'SANs'     => implode(', ', $sans ?: $cert->domains),
             'Key type' => $cert->keyType->label(),
             'Storage'  => $storagePath,
-        ]);
+        ];
+
+        if ($cert->hasDistrustedChain()) {
+            $rows['Chain'] = [sprintf(
+                'A CA in the chain has a P-256 key, which browsers stop trusting on %s. Renew before then.',
+                (new \DateTimeImmutable(StoredCertificate::P256_CA_DISTRUST))->format('M j, Y'),
+            ), 'fg=yellow'];
+        }
+
+        $this->details($io, $rows);
     }
 }

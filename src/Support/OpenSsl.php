@@ -37,6 +37,23 @@ class OpenSsl
         return $key;
     }
 
+    /** Whether any certificate in the PEM chain has an ECDSA P-256 key; unreadable certificates are skipped. */
+    public static function hasP256Key(string $pemChain): bool
+    {
+        preg_match_all('~-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----~', $pemChain, $matches);
+
+        foreach ($matches[0] as $pem) {
+            $key     = openssl_pkey_get_public($pem);
+            $details = $key !== false ? openssl_pkey_get_details($key) : false;
+
+            if ($details !== false && $details['type'] === OPENSSL_KEYTYPE_EC && $details['ec']['curve_name'] === 'prime256v1') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static function openSslKeyToString(OpenSSLAsymmetricKey $key): string
     {
         if (!openssl_pkey_export($key, $output)) {

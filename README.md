@@ -394,6 +394,8 @@ The status reflects how much of the certificate's lifetime is left, matching the
 | `Expiring soon` | A tenth or less remaining (9 days for a 90-day certificate) |
 | `Expired` | Certificate has passed its expiry date |
 
+A `Chain` warning appears when a CA certificate in the chain has an ECDSA P-256 key and the certificate is still valid on March 15, 2027, when browsers stop trusting such chains. `coyote issue` renews these certificates, as described under [needsRenewal()](#needsrenewal). The warning doesn't change the exit code.
+
 Exits with `1` when no certificate is found or it has expired, so monitoring can alert on the exit code.
 
 ### `coyote certs`
@@ -975,6 +977,7 @@ Returns `true` when:
 - `$daysBeforeExpiry` days or fewer remain, when you pass a threshold (with or without ARI; it replaces the lifetime rule below)
 - the CA's ARI renewal window has opened (see [ARI](#ari-ca-guided-renewal-windows))
 - without ARI and without a threshold: a third or less of the certificate's lifetime remains (30 days for a 90-day certificate, 15 for 45 days, 2 for a 6-day `shortlived` one)
+- a CA certificate in the chain has an ECDSA P-256 key and the certificate is still valid on March 15, 2027, when Chrome, Edge, Firefox and Apple stop trusting such chains. This applies once the certificate is at least 7 days old, so a CA that still issues from a P-256 CA gets a weekly retry instead of a reissue on every run. `$cert->hasDistrustedChain()` runs the same check. Only the CA certificates the CA sends are checked, so a P-256 root that isn't in the chain goes unnoticed
 
 ---
 
@@ -1259,7 +1262,9 @@ The profile is checked against the CA's directory, which lists the profiles it o
 
 Some CAs offer multiple certificate chains via `Link: rel="alternate"` headers (RFC 8555 §7.4.2). Let's Encrypt uses this to serve both the ISRG Root X1 chain and older cross-signed chains.
 
-Use `->preferredChain()` to pick the chain that leads to a given root: it matches when the topmost certificate in the chain was issued by that Common Name (case-insensitive, exact name, same as certbot's `--preferred-chain`). The default chain is checked first, then the alternates. If none matches, CoyoteCert falls back to the default chain, always safe to include.
+Use `->preferredChain()` to pick the chain that leads to a given root: it matches when the topmost certificate in the chain was issued by that Common Name (case-insensitive, exact name, same as certbot's `--preferred-chain`). The default chain is checked first, then the alternates. If none matches, CoyoteCert falls back to the first chain without an ECDSA P-256 CA key, or to the default chain when every chain has one.
+
+Without `->preferredChain()`, CoyoteCert takes the default chain unless a CA certificate in it has a P-256 key. In that case it takes the first alternate without one. Chrome, Edge, Firefox and Apple stop trusting chains with a P-256 CA key on March 15, 2027, so don't pin a root whose chain uses one.
 
 ```php
 CoyoteCert::with(new LetsEncrypt())

@@ -254,7 +254,7 @@ namespace {
      * @param string[] $sans
      * @return array{0: string, 1: string} [$leafPem, $issuerPem]
      */
-    function caSignedLeaf(int $serial = 1, array $sans = ['example.com']): array
+    function caSignedLeaf(int $serial = 1, array $sans = ['example.com'], string $issuerCurve = 'prime256v1'): array
     {
         $san = implode(',', array_map(
             fn(string $name) => (filter_var($name, FILTER_VALIDATE_IP) ? 'IP:' : 'DNS:') . $name,
@@ -266,7 +266,7 @@ namespace {
             . "[v3_ca]\nsubjectKeyIdentifier = hash\nbasicConstraints = critical,CA:TRUE\n"
             . "[v3_leaf]\nauthorityKeyIdentifier = keyid\nsubjectAltName = {$san}\n");
 
-        $issuerKey  = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $issuerKey  = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => $issuerCurve]);
         $issuerCsr  = openssl_csr_new(['commonName' => 'Test Issuer CA'], $issuerKey, ['config' => $cnf]);
         $issuerCert = openssl_csr_sign($issuerCsr, null, $issuerKey, 3650, ['config' => $cnf, 'x509_extensions' => 'v3_ca', 'digest_alg' => 'sha256'], 1);
         openssl_x509_export($issuerCert, $issuerPem);
