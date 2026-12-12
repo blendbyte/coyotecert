@@ -170,7 +170,11 @@ class Account extends Endpoint
                 default      => KeyType::EC_P256,
             };
         } else {
-            $keyType = $details['bits'] >= 4096 ? KeyType::RSA_4096 : KeyType::RSA_2048;
+            $keyType = match (true) {
+                $details['bits'] >= 4096 => KeyType::RSA_4096,
+                $details['bits'] >= 3072 => KeyType::RSA_3072,
+                default                  => KeyType::RSA_2048,
+            };
         }
 
         $newKeyPem = OpenSsl::openSslKeyToString(OpenSsl::generateKey($keyType));

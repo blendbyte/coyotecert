@@ -1194,6 +1194,26 @@ it('Account::keyRollover() saves a new EC key when the account key is EC', funct
     expect($storage->getAccountKey(testProvider()->getSlug()))->not->toBe($oldKey);
 });
 
+it('Account::keyRollover() keeps the RSA key size', function (int $bits, KeyType $expected) {
+    openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => $bits]), $pem);
+    $storage = new InMemoryStorage();
+    $storage->saveAccountKey(testProvider()->getSlug(), $pem, KeyType::RSA_2048);
+
+    $mock = closureMock(
+        getHandler: fn($url) => new Response([], $url, 200, directoryBodyWithKeyChange()),
+        postHandler: fn($url) => new Response([], $url, 200, accountBody()),
+    );
+
+    makeEndpointApi($mock, $storage)->account()->keyRollover(makeAccountData());
+
+    $newKey = openssl_pkey_get_private($storage->getAccountKey(testProvider()->getSlug()));
+    expect($storage->getAccountKeyType(testProvider()->getSlug()))->toBe($expected);
+    expect(openssl_pkey_get_details($newKey)['bits'])->toBe($expected->bits());
+})->with([
+    [3072, KeyType::RSA_3072],
+    [4096, KeyType::RSA_4096],
+]);
+
 it('Account::keyRollover() retries once on badNonce', function () {
     $storage = withKeyStorage();
     $calls   = 0;

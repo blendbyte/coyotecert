@@ -16,7 +16,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /** Output and option helpers shared by the coyote commands. */
 abstract class CoyoteCommand extends Command
 {
-    protected const KEY_TYPES = 'ec256, ec384, rsa2048, rsa4096';
+    protected const KEY_TYPES = 'ec256, ec384, rsa2048, rsa3072, rsa4096';
 
     /**
      * Print an error to stderr and return $code (FAILURE, or INVALID for usage errors).
@@ -68,6 +68,7 @@ abstract class CoyoteCommand extends Command
             'ec256', 'ec-p256', 'p256' => KeyType::EC_P256,
             'ec384', 'ec-p384', 'p384' => KeyType::EC_P384,
             'rsa2048'                  => KeyType::RSA_2048,
+            'rsa3072'                  => KeyType::RSA_3072,
             'rsa4096'                  => KeyType::RSA_4096,
             default                    => throw new \InvalidArgumentException(
                 sprintf('Unknown key type "%s". Supported: %s.', $type, self::KEY_TYPES),

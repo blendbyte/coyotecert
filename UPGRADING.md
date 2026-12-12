@@ -5,6 +5,8 @@
 - **Default key type is EC P-384.** `keyType()`, `accountKeyType()`, `Api`'s `$accountKeyType` and `coyote issue --key-type` now default to EC P-384 instead of EC P-256. From March 15, 2027, Chrome and Edge stop trusting P-256 CA keys and urge sites to move their own keys off P-256 too. Let's Encrypt recommends that ACME clients request P-384 by default.
 - **Certificates on the default get reissued under new file names.** Storage keys certificates by key type, so the next `issueOrRenew()` or `coyote issue` finds no P-384 certificate, issues one and writes `{domain}.EC_P384.*` files. The old `{domain}.EC_P256.*` files are no longer renewed. Point your web server at the new files, or call `->keyType(KeyType::EC_P256)` (`--key-type ec256`) to keep the old key type.
 - **Existing account keys are kept.** The account key type only applies when an ACME account is first created.
+- **New `KeyType::RSA_3072`** (`--key-type rsa3072`), the RSA size Let's Encrypt recommends. A `match` over `KeyType` without a `default` arm needs a case for it.
+- **Account key rollover keeps 3072-bit RSA keys at 3072 bits.** It used to replace any RSA key under 4096 bits with a 2048-bit key.
 
 ## From 1.x to 2.0
 

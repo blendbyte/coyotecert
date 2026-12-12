@@ -109,7 +109,7 @@ CoyoteCert has no default CA. Every call requires an explicit provider. Trust st
 
 ### Also worth knowing
 
-**ECDSA-first:** keys default to EC P-384; EC P-256, RSA-2048, and RSA-4096 are all there.
+**ECDSA-first:** keys default to EC P-384; EC P-256, RSA-2048, RSA-3072, and RSA-4096 are all there.
 
 **IP address certificates** (RFC 8738): pass an IP to `->identifiers()` and it works. `type: ip` on the order, `IP:` SANs in the CSR, no extra setup (with Let's Encrypt, use the `shortlived` profile).
 
@@ -336,7 +336,7 @@ If a valid certificate already exists and renewal isn't due yet, the command exi
 | `--provider` | `-p` | | CA to use. See provider table below. **Required** |
 | `--storage` | `-s` | `./certs` | Directory to read/write certificates and account keys |
 | `--days` | | | Renew when this many days or fewer remain, in addition to the CA's ARI window. Without it: the ARI window, or a third of the lifetime when the CA has no ARI |
-| `--key-type` | | `ec384` | Certificate key type: `ec256`, `ec384`, `rsa2048`, `rsa4096` |
+| `--key-type` | | `ec384` | Certificate key type: `ec256`, `ec384`, `rsa2048`, `rsa3072`, `rsa4096` |
 | `--force` | `-f` | | Issue a fresh certificate even if the current one is still valid |
 | `--skip-caa` | | | Skip CAA DNS pre-check |
 | `--skip-local-test` | | | Skip the HTTP pre-flight self-test |
@@ -383,7 +383,7 @@ coyote status --identifier example.com --storage /etc/certs
 |---|---|---|---|
 | `--identifier` | `-i` | | Primary identifier of the certificate to inspect |
 | `--storage` | `-s` | `./certs` | Directory where certificates are stored |
-| `--key-type` | | | Key type to look up: `ec256`, `ec384`, `rsa2048`, `rsa4096`. Default: every stored key type |
+| `--key-type` | | | Key type to look up: `ec256`, `ec384`, `rsa2048`, `rsa3072`, `rsa4096`. Default: every stored key type |
 
 The status reflects how much of the certificate's lifetime is left, matching the default renewal rule:
 
@@ -435,7 +435,7 @@ coyote revoke \
 | `--identifier` | `-i` | | Primary identifier of the certificate to revoke |
 | `--provider` | `-p` | | CA the certificate was issued by. **Required** |
 | `--storage` | `-s` | `./certs` | Directory where certificates are stored |
-| `--key-type` | | | Key type: `ec256`, `ec384`, `rsa2048`, `rsa4096`. Only needed when certificates of several key types are stored |
+| `--key-type` | | | Key type: `ec256`, `ec384`, `rsa2048`, `rsa3072`, `rsa4096`. Only needed when certificates of several key types are stored |
 | `--reason` | | `unspecified` | Revocation reason (see table below) |
 
 No EAB credentials are needed: revocation is signed with the stored account key.
@@ -1285,8 +1285,9 @@ use CoyoteCert\Enums\KeyType;
 // Certificate key type (default: EC_P384)
 ->keyType(KeyType::EC_P384)   // ECDSA P-384: CNSA 1.0 strength, the recommended default
 ->keyType(KeyType::EC_P256)   // ECDSA P-256: smaller, but browsers are moving away from it
-->keyType(KeyType::RSA_2048)  // RSA 2048-bit
-->keyType(KeyType::RSA_4096)  // RSA 4096-bit: maximum compatibility
+->keyType(KeyType::RSA_3072)  // RSA 3072-bit: CNSA 1.0 strength, the recommended RSA size
+->keyType(KeyType::RSA_4096)  // RSA 4096-bit: larger and slower than 3072
+->keyType(KeyType::RSA_2048)  // RSA 2048-bit: below CNSA 1.0 strength
 
 // ACME account key type (default: EC_P384)
 ->accountKeyType(KeyType::RSA_2048)

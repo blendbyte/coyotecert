@@ -219,6 +219,7 @@ it('accepts all valid key types', function (string $keyTypeStr, KeyType $keyType
     ['ec256',   KeyType::EC_P256],
     ['ec384',   KeyType::EC_P384],
     ['rsa2048', KeyType::RSA_2048],
+    ['rsa3072', KeyType::RSA_3072],
     ['rsa4096', KeyType::RSA_4096],
 ]);
 
