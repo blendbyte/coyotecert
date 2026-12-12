@@ -171,7 +171,7 @@
       <article class="tile">
         <div class="num">№ 05 · KEYS + STORAGE</div>
         <h3>ECDSA or RSA, your call</h3>
-        <p>P-256, P-384, or honest RSA 2048 and 4096. Keep them on disk, in MySQL, PostgreSQL or SQLite, or in a cigar box. One interface, eight methods.</p>
+        <p>P-384 by default, P-256 if you insist, or honest RSA at 2048, 3072 or 4096 bits. Keep them on disk, in MySQL, PostgreSQL or SQLite, or in a cigar box. One interface, eight methods.</p>
       </article>
       <article class="tile">
         <div class="num">№ 06 · OBSERVE</div>
@@ -429,6 +429,7 @@
           <p>When the CA says so. If the CA supports ARI (RFC 9773), its renewal window decides, including the early window it opens when it is about to revoke certificates. Without ARI, renewal starts once a third of the lifetime is left: 30 days for a 90-day cert, about 2 days for a 6-day one.</p>
           <p>Prefer a fixed threshold? Pass it, and it applies on top of the ARI window:</p>
           <pre>->issueOrRenew(daysBeforeExpiry: 14)</pre>
+          <p>One exception jumps the queue: when a CA certificate in your chain has a P-256 key and your certificate would still be valid on March 15, 2027, the day Chrome, Edge, Firefox and Apple stop trusting those chains, CoyoteCert renews early. It also picks a chain without a P-256 CA whenever the CA offers one, and <code class="inline">coyote status</code> warns you in the meantime.</p>
           <p>Either way, a daily cron job is enough. Calls that aren't due do nothing.</p>
         </div>
       </details>
@@ -456,6 +457,13 @@
           <p>Yes. Use <span class="ic">DatabaseStorage</span> with a shared MySQL, PostgreSQL or SQLite database, or <span class="ic">FilesystemStorage</span> on a shared volume. One account key per CA, shared by however many servers you run.</p>
           <pre>->storage(new DatabaseStorage($sharedPdo))</pre>
           <p>Writes are atomic, so nobody ever reads half a key. There is no lock across servers, though: run renewal from one server, or wrap it in a lock (<span class="ic">flock</span>, your scheduler's "one server only" option). Otherwise two servers due at the same moment both order a certificate, and the last one to save wins.</p>
+        </div>
+      </details>
+      <details class="faq-item">
+        <summary>I'm on 2.0. What changes in 2.1?</summary>
+        <div class="faq-body">
+          <p>Keys now default to EC P-384, because browsers are moving away from P-256. Certificates are stored by key type, so the next renewal writes fresh <code class="inline">example.com.EC_P384.*</code> files and stops updating the <code class="inline">EC_P256</code> ones. Point nginx at the new files, or keep P-256 with <code class="inline">->keyType(KeyType::EC_P256)</code> (<code class="inline">--key-type ec256</code> on the CLI).</p>
+          <p>Also new: RSA 3072 keys, and early renewal for certificates whose chain includes a P-256 CA. The <a href="https://github.com/blendbyte/coyotecert/blob/main/UPGRADING.md" target="_blank" rel="noopener">upgrade guide</a> has the details.</p>
         </div>
       </details>
       <details class="faq-item">
@@ -496,7 +504,7 @@
         <a href="https://github.com/blendbyte/coyotecert" target="_blank" rel="noopener">GitHub repo</a>
         <a href="https://github.com/blendbyte/coyotecert/issues" target="_blank" rel="noopener">Issue tracker</a>
         <a href="https://github.com/blendbyte/coyotecert/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://github.com/blendbyte/coyotecert/blob/main/UPGRADING.md" target="_blank" rel="noopener">Upgrading to 2.0</a>
+        <a href="https://github.com/blendbyte/coyotecert/blob/main/UPGRADING.md" target="_blank" rel="noopener">Upgrade guide</a>
         <a href="https://packagist.org/packages/blendbyte/coyotecert" target="_blank" rel="noopener">Packagist</a>
       </div>
       <div>
